@@ -1,98 +1,82 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, Alert, ActivityIndicator } from 'react-native';
+import { useRouter } from 'expo-router';
+import { auth, db } from '../../firebaseConfig'; 
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { useUser } from '../../context/UserContext';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function LoginScreen() {
+  const router = useRouter();
+  const { setUser } = useUser();
+  const [email, setEmail] = useState('');
+  const [senha, setSenha] = useState('');
+  const [carregando, setCarregando] = useState(false);
 
-export default function HomeScreen() {
+  const handleLogin = async () => {
+    if (!email || !senha) {
+      Alert.alert("Erro", "Preencha todos os campos");
+      return;
+    }
+    setCarregando(true);
+    try {
+      // 1. Loga no Firebase
+      const userCredential = await signInWithEmailAndPassword(auth, email, senha);
+      
+      // 2. Busca os dados físicos do usuário no Firestore
+      const docRef = doc(db, "usuarios", userCredential.user.uid);
+      const docSnap = await getDoc(docRef);
+
+      if (docSnap.exists()) {
+        setUser(docSnap.data()); // Coloca os dados do banco no Contexto
+        router.replace('/home');
+      }
+    } catch (error: any) {
+      Alert.alert("Erro de Login", "E-mail ou senha incorretos.");
+    } finally {
+      setCarregando(false);
+    }
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.logo}>IronMind</Text>
+        <Text style={styles.titulo}>Seja Bem-vindo!</Text>
+        <Text style={styles.subtitulo}>Efetue seu login</Text>
+      </View>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      <View style={styles.form}>
+        <TextInput style={styles.input} placeholder="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" />
+        <TextInput style={styles.input} placeholder="Senha" secureTextEntry value={senha} onChangeText={setSenha} />
+      </View>
+
+      <TouchableOpacity style={styles.botaoAcessar} onPress={handleLogin} disabled={carregando}>
+        {carregando ? <ActivityIndicator color="#fff" /> : <Text style={styles.textoBotaoAcessar}>Acessar</Text>}
+      </TouchableOpacity>
+
+      <View style={styles.footer}>
+        <Text style={styles.textoFooter}>Ainda não se registrou?</Text>
+        <TouchableOpacity onPress={() => router.push('/registro')} style={styles.botaoRegistro}>
+          <Text style={styles.textoBotaoRegistro}>Crie sua conta</Text>
+        </TouchableOpacity>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  container: { flex: 1, backgroundColor: '#ffffff', justifyContent: 'center', paddingHorizontal: 40 },
+  header: { alignItems: 'center', marginBottom: 40 },
+  logo: { fontSize: 20, color: '#22c55e', fontWeight: 'bold', marginBottom: 40 },
+  titulo: { fontSize: 28, color: '#22c55e', fontWeight: 'bold', marginBottom: 10 },
+  subtitulo: { fontSize: 14, color: '#666666' },
+  form: { marginBottom: 30 },
+  input: { height: 50, borderBottomWidth: 1, borderBottomColor: '#e0e0e0', fontSize: 16, marginBottom: 20 },
+  botaoAcessar: { backgroundColor: '#4ade80', paddingVertical: 15, borderRadius: 25, alignItems: 'center' },
+  textoBotaoAcessar: { color: '#ffffff', fontSize: 16, fontWeight: 'bold' },
+  footer: { alignItems: 'center', marginTop: 20 },
+  textoFooter: { fontWeight: 'bold', marginBottom: 10 },
+  botaoRegistro: { backgroundColor: '#000', paddingHorizontal: 30, paddingVertical: 10, borderRadius: 20 },
+  textoBotaoRegistro: { color: '#fff' }
 });
